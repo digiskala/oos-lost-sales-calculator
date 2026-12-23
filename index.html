@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OOS Lost Sales Calculator — DigiSkala</title>
+<meta name="description" content="Estimate the units, GMV and contribution you lose while a listing is out of stock. Open-source version of the DigiSkala tool.">
+<style>
+:root{color-scheme:light dark;--fg:#17202a;--bg:#fff;--accent:#0b4fa8;--muted:#52606d;--card:#f2f6fb}
+@media(prefers-color-scheme:dark){:root{--fg:#eef3f8;--bg:#12181f;--accent:#7ab5ff;--muted:#b8c4d0;--card:#1b2530}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--fg);background:var(--bg);line-height:1.55}
+main{max-width:760px;margin:0 auto;padding:2rem 1rem 3rem}h1{line-height:1.2}a{color:var(--accent)}
+fieldset{border:1px solid var(--muted);border-radius:12px;padding:1rem;margin:1rem 0}legend{font-weight:700;padding:0 .4rem}
+label{display:block;font-weight:600;margin:.8rem 0 .25rem}input{width:100%;padding:.65rem;border:1px solid var(--muted);border-radius:8px;font:inherit;background:var(--bg);color:var(--fg)}
+.hint{color:var(--muted);font-size:.92rem;margin:.25rem 0 0}button{font:inherit;font-weight:700;padding:.75rem 1.2rem;border:0;border-radius:8px;background:var(--accent);color:#fff;cursor:pointer}
+@media(prefers-color-scheme:dark){button{color:#08131f}}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.results{background:var(--card);border-radius:12px;padding:1rem 1.25rem;margin-top:1.25rem}.results dt{font-weight:600}.results dd{margin:0 0 .6rem;font-size:1.15rem}
+.error{color:#b00020;font-weight:600}@media(prefers-color-scheme:dark){.error{color:#ff9aa5}}footer{color:var(--muted);font-size:.92rem;margin-top:2rem}
+</style>
+</head>
+<body>
+<main>
+<header><h1>OOS Lost Sales Calculator</h1><p>Estimate the units, GMV and contribution you lose while a listing is out of stock. Open-source version of the DigiSkala tool.</p></header>
+<form id="calc">
+<fieldset><legend>Inputs</legend>
+<label for="price">Selling price per unit (₹)</label>
+<input id="price" name="price" type="number" step="0.01" min="0" value="499" required>
+<label for="avgDailyUnits">Average daily units sold</label>
+<input id="avgDailyUnits" name="avgDailyUnits" type="number" step="0.01" min="0" value="20" required>
+<p class="hint">Normal daily sales rate when in stock.</p>
+<label for="oosDays">Out-of-stock days</label>
+<input id="oosDays" name="oosDays" type="number" step="0.01" min="0" value="7" required>
+<p class="hint">Days the listing was, or will be, unavailable.</p>
+<label for="marginPct">Contribution margin (%)</label>
+<input id="marginPct" name="marginPct" type="number" step="0.01" min="0" value="25" required>
+<p class="hint">Margin as a percentage of selling price.</p>
+</fieldset>
+<button type="submit">Calculate</button>
+</form>
+<section class="results" aria-live="polite" aria-label="Results">
+<h2>Results</h2>
+<div id="output"><p>Enter your numbers and press Calculate.</p></div>
+</section>
+<footer><p>Built by <a href="https://digiskala.com">DigiSkala</a>. Prefer the hosted version? Use the <a href="https://digiskala.com/oos-lost-sales-calculator/">OOS Lost Sales Calculator on digiskala.com</a>. This is an estimate based on your normal daily sales rate; actual lost sales vary with demand, seasonality and ranking effects.</p></footer>
+</main>
+<script>
+"use strict";
+
+function num(id){return Number(document.getElementById(id).value);}
+function inr(v){return "₹"+v.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});}
+function pct(v){return v.toFixed(2)+"%";}
+function show(html){document.getElementById("output").innerHTML=html;}
+function fail(e){show('<p class="error" role="alert">'+e.message+"</p>");}
+
+function calculateOosLoss(price,avgDailyUnits,oosDays,marginPct){
+  const vals={price,avgDailyUnits,oosDays,marginPct};
+  for(const k in vals){ if(!Number.isFinite(vals[k])||vals[k]<0) throw new Error(k+" must be zero or greater."); }
+  if(marginPct>100) throw new Error("Margin % must not exceed 100.");
+  const lostUnits=avgDailyUnits*oosDays, lostGmv=lostUnits*price;
+  const lostContribution=lostGmv*marginPct/100;
+  return {lostUnits,lostGmv,lostContribution,
+    dailyLostGmv:avgDailyUnits*price,
+    dailyLostContribution:avgDailyUnits*price*marginPct/100};
+}
+if(typeof document!=="undefined"){
+  document.getElementById("calc").addEventListener("submit",function(e){
+    e.preventDefault();
+    try{
+      const r=calculateOosLoss(num("price"),num("avgDailyUnits"),num("oosDays"),num("marginPct"));
+      show("<dl><dt>Lost units</dt><dd>"+r.lostUnits.toLocaleString("en-IN")+"</dd>"
+        +"<dt>Lost GMV (revenue)</dt><dd>"+inr(r.lostGmv)+"</dd>"
+        +"<dt>Lost contribution (at your margin)</dt><dd>"+inr(r.lostContribution)+"</dd>"
+        +"<dt>Cost of each extra OOS day</dt><dd>"+inr(r.dailyLostGmv)+" GMV / "+inr(r.dailyLostContribution)+" contribution</dd></dl>");
+    }catch(err){fail(err);}
+  });
+}
+if(typeof module!=="undefined"){module.exports={calculateOosLoss};}
+
+</script>
+</body>
+</html>
